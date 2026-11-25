@@ -446,6 +446,17 @@ def norwegian_models(df: pd.DataFrame) -> dict[str, str]:
     return dict(sorted(models.items(), key=lambda kv: order[kv[1]]))
 
 
+def load_multiblimp() -> pd.DataFrame:
+    """MultiBLiMP accuracy per language (one group, hence one bar group, per
+    language), from the multilingual scores."""
+    df = load_multilingual()
+    df = df[df["group"] == "MultiBlimp"]
+    code = df["task"].map(task_language)
+    iso3 = {c: k for k, (i1, n, o) in TARGET_LANGUAGES.items()
+            for c in (k, i1, n, *o)}
+    return df.assign(group=code.map(lambda c: TARGET_LANGUAGES[iso3[c]][1].capitalize()))
+
+
 def load_norwegian() -> pd.DataFrame:
     df = pd.read_parquet(hf_hub_download(
         REPO_ID, "noreval_scores.parquet", repo_type="dataset"))
@@ -546,6 +557,8 @@ def to_markdown(df: pd.DataFrame, names: dict[str, str]) -> str:
 
 INK, MUTED, GRID, AVG_BAND = "#1f1f1e", "#6b6a64", "#e4e3dd", "#f3f2ee"
 GROUP_TITLES = {False: "Fully open models", True: "Close/open-weight models"}
+FONT_SCALE = 1.6         # all figure text sizes
+MAX_WIDTH_IN = 18        # figures are shown at page width: keep text legible
 GROUP_GAP = 0.8          # extra space between the two groups, in bar widths
 LEGEND_BAND_IN = 1.0     # inches above the axes for the legends (title above)
 
@@ -574,7 +587,7 @@ def bars(ax, table: pd.DataFrame, names: dict[str, str]):
         ax.axvspan(j - 0.5, j + 0.5, color=AVG_BAND, zorder=0, lw=0)
     ax.set_xticks(range(len(table.columns)))
     ax.set_xticklabels(table.columns, rotation=35, ha="right",
-                       rotation_mode="anchor", fontsize=9.5, color=INK)
+                       rotation_mode="anchor", fontsize=9.5*FONT_SCALE, color=INK)
     for tick in ax.get_xticklabels():
         if tick.get_text() == "AVG":
             tick.set_fontweight("bold")
@@ -585,11 +598,11 @@ def bars(ax, table: pd.DataFrame, names: dict[str, str]):
         ax.spines[side].set_visible(False)
     ax.spines["left"].set_visible(False)
     ax.spines["bottom"].set_color(MUTED)
-    ax.tick_params(axis="y", length=0, colors=MUTED, labelsize=9)
+    ax.tick_params(axis="y", length=0, colors=MUTED, labelsize=9*FONT_SCALE)
     ax.tick_params(axis="x", length=0, pad=4)
 
 
-def legend_boxes(fig, ax, names: dict[str, str], fontsize: float = 10):
+def legend_boxes(fig, ax, names: dict[str, str], fontsize: float = 10 * FONT_SCALE):
     """Two legend boxes in the band above the axes, right-aligned with them,
     two rows each, in bar order: fully open models (Prelude included) |
     open-weight models.
@@ -609,7 +622,7 @@ def legend_boxes(fig, ax, names: dict[str, str], fontsize: float = 10):
                 a._left_title.get_window_extent(renderer).transformed(
                     fig.transFigure.inverted()).y1)
     top += 0.01
-    legend_top = top
+    legend_top, left = top, 1.0
     for title, idx in reversed([(t, idx) for t, idx in boxes if idx]):
         leg = fig.legend([handles[i] for i in idx], [labels[i] for i in idx],
                          title=title, title_fontsize=fontsize, fontsize=fontsize,
@@ -621,37 +634,37 @@ def legend_boxes(fig, ax, names: dict[str, str], fontsize: float = 10):
         leg._legend_box.align = "left"
         box = leg.get_window_extent(renderer).transformed(fig.transFigure.inverted())
         right, legend_top = box.x0 - 0.01, max(legend_top, box.y1)
-    return legend_top
+        left = min(left, box.x0)
+    return legend_top, left
 
 
 def plot(name: str, df: pd.DataFrame, acc: pd.DataFrame,
          trans: pd.DataFrame | None, out: str):
     names = df.drop_duplicates("label").set_index("label")["name"].to_dict()
-    ncols = len(acc.columns) + (len(trans.columns) if trans is not None else 0)
-    height = 5.6
+    ncols = max(len(acc.columns), len(trans.columns) if trans is not None else 0)
+    width = min(max(0.95 * ncols + 3.5, 13), MAX_WIDTH_IN)
+    height = 5.6 + (4.6 if trans is not None else 0)   # translation panel below
     fig, axes = plt.subplots(
-        1, 2 if trans is not None else 1,
-        figsize=(max(0.95 * ncols + 3.5, 11), height), squeeze=False,
-        gridspec_kw={"width_ratios": [len(acc.columns), len(trans.columns) + 0.4],
-                     "wspace": 0.08}
-        if trans is not None else None)
+        2 if trans is not None else 1, 1, figsize=(width, height), squeeze=False,
+        gridspec_kw={"height_ratios": [5.6 - LEGEND_BAND_IN * 0.5, 4.6],
+                     "hspace": 0.9} if trans is not None else None)
     ax = axes[0, 0]
     bars(ax, acc, names)
-    ax.set_ylabel("score (accuracy / exact match)", color=MUTED, fontsize=9.5)
+    ax.set_ylabel("score (accuracy / exact match)", color=MUTED, fontsize=9.5*FONT_SCALE)
     top = acc.max().max()
     ax.set_ylim(0, max(1.0, top + 0.03))
     if trans is not None:
-        ax2 = axes[0, 1]
+        ax2 = axes[1, 0]
         bars(ax2, trans, names)
         ax2.set_ylim(0, trans.max().max() * 1.12)
         metrics = sorted(set(df.loc[df["translation"], "metric"]))
         ax2.set_ylabel(f"{' / '.join(m.upper() for m in metrics)} (0-100)",
-                       color=MUTED, fontsize=9.5)
-        ax2.set_title("Translation", loc="left", fontsize=10.5, color=INK, pad=6)
+                       color=MUTED, fontsize=9.5*FONT_SCALE)
+        ax2.set_title("Translation", loc="left", fontsize=10.5*FONT_SCALE, color=INK, pad=6)
     fig.tight_layout(rect=(0, 0, 1, 1 - LEGEND_BAND_IN / height))
-    legend_top = legend_boxes(fig, ax, names)   # after layout: positions final
-    fig.text(ax.get_position().x0, legend_top + 0.1 / height, f"{name} benchmarks",
-             ha="left", va="bottom", fontsize=14, fontweight="semibold", color=INK)
+    legend_top, legend_left = legend_boxes(fig, ax, names)   # after layout: positions final
+    fig.text(min(ax.get_position().x0, legend_left), legend_top + 0.1 / height, f"{name} benchmarks",
+             ha="left", va="bottom", fontsize=14*FONT_SCALE, fontweight="semibold", color=INK)
     # Vector .svg for the README / model card, plus .png and .pdf copies.
     # Fixed hash salt and no dates so unchanged figures give identical files.
     plt.rcParams["svg.hashsalt"] = "prelude"
@@ -760,6 +773,7 @@ def main():
     groups = {
         "English": lambda: load_eng_deu("eng"),
         "Multilingual": load_multilingual,
+        "MultiBLiMP": load_multiblimp,
         "German": lambda: load_eng_deu("deu"),
         "Norwegian": load_norwegian,
         "Finnish": load_finnish,
