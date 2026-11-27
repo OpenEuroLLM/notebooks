@@ -225,7 +225,7 @@ FINNISH_DIR = "finnish_lm_eval_results"
 FINNISH_MODELS = {
     "openeurollm/prelude-long": "Prelude 9B",    # long context
     "utter-project/EuroLLM1.5-9B-Base": "EuroLLM 1.5 9B",
-    "swiss-ai/Apertus-8B-2509": "Apertus 8B",
+    "swiss-ai/Apertus-v1.5-8B-textonly": "Apertus 1.5 8B",
     "allenai/Olmo-3-1025-7B": "Olmo 3 7B",
     "marin-community/marin-8b-base": "Marin 8B",
     "BSC-LT/salamandra-7b": "Salamandra 7B",
@@ -268,6 +268,7 @@ STYLES = {   # name -> (colour, style)
     "Prelude 9B": (PRELUDE_BLUE, OPEN),              # 8T, before the anneal
     "Prelude 9B + 2T anneal": (PRELUDE_BLUE, OPEN),  # 10T, final
     "Apertus 8B": ("#da291c", OPEN),    # Swiss flag red
+    "Apertus 1.5 8B": ("#da291c", OPEN),    # Swiss flag red
     "Olmo 3 7B": ("#e5679f", OPEN),   # Olmo brand pink
     "Marin 8B": (lighten("#192026", 0.3), OPEN),    # Marin logo blue-gray
     # EuroLLM is Apache 2.0; counted as open (data not released)
