@@ -33,6 +33,8 @@ Sources (HF datasets):
                     aggregated upstream).
   Finnish           finnish_lm_eval_results/ (FIN-bench v2 lm-eval JSONs),
                     5-shot, each benchmark averaged over its 5 prompts.
+  LFBX              lfbx_scores.parquet (Lingsoft fluency benchmark), 5-shot
+                    cloze on the shared test set, acc_norm per language.
 Tasks are kept only when every model of the category has them. Translation
 metrics (BLEU / chrF, 0-100) go to a separate panel and are left out of AVG.
 
@@ -248,6 +250,20 @@ FINNISH_GROUPS = {   # group task -> (shown name, metric)
     "group_scandisent_fi_multi_mcf_fbv2": ("ScandiSent FI", "acc_norm"),
     "group_sib200_fi_multi_mcf_fbv2": ("SIB-200 FI", "acc_norm"),
     "group_squad_multi_gen_fbv2": ("SQuAD FI", "f1"),
+}
+
+# LFBX: shared test set (auto- and manually labelled languages), 7-way cloze.
+# lfbx_scores.parquet is added in PR 7; use "main" once it is merged.
+LFBX_REVISION = "refs/pr/7"
+LFBX_TASK_RE = re.compile(r"^lfbx_shared_test_(?:auto|manual)label_([a-z]{2})_cf$")
+LFBX_MODELS = {
+    "openeurollm/prelude-checkpoints": "Prelude 9B + 2T anneal",
+    "utter-project/EuroLLM1.5-9B-Base": "EuroLLM 1.5 9B",
+    "swiss-ai/Apertus-v1.5-8B-base": "Apertus 1.5 8B",   # text-only, see lfbx_scores README
+    "allenai/Olmo-3-1025-7B": "Olmo 3 7B",
+    "marin-community/marin-8b-base": "Marin 8B",
+    "Qwen/Qwen3.5-9B-Base": "Qwen3.5 9B",
+    "meta-llama/Llama-3.1-8B": "Llama 3.1 8B",
 }
 
 
@@ -505,6 +521,23 @@ def load_finnish() -> pd.DataFrame:
     df = df.assign(checkpoint=df["checkpoint"].where(prelude, None), tokens=tokens,
                    translation=False)
     return finish(df, FINNISH_MODELS)
+
+
+def load_lfbx() -> pd.DataFrame:
+    """LFBX shared-test cloze accuracy, one group (bar group) per language."""
+    df = pd.read_parquet(hf_hub_download(
+        REPO_ID, "lfbx_scores.parquet", repo_type="dataset", revision=LFBX_REVISION))
+    code = df["task"].str.extract(LFBX_TASK_RE)[0]
+    df = df[code.notna() & (df["metric"] == "acc_norm")]
+    iso1 = {i1: name for i1, name, _ in TARGET_LANGUAGES.values()}
+    rev = df["revision"]
+    df = df.assign(series=df["model"],
+                   checkpoint=rev.where(rev.notna(), None),
+                   tokens=[None if pd.isna(r) else tokens_trained(m, r)
+                           for m, r in zip(df["model"], rev)],
+                   group=code[code.notna()].map(lambda c: iso1[c].capitalize()),
+                   translation=False)
+    return finish(df, LFBX_MODELS)
 
 
 # --- table and plot ----------------------------------------------------------
@@ -778,6 +811,7 @@ def main():
         "German": lambda: load_eng_deu("deu"),
         "Norwegian": load_norwegian,
         "Finnish": load_finnish,
+        "LFBX": load_lfbx,
     }
     sections = []
     for name, load in groups.items():
