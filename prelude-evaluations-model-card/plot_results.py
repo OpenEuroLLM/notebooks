@@ -256,6 +256,8 @@ FINNISH_GROUPS = {   # group task -> (shown name, metric)
 # lfbx_scores.parquet is added in PR 7; use "main" once it is merged.
 LFBX_REVISION = "refs/pr/7"
 LFBX_TASK_RE = re.compile(r"^lfbx_shared_test_(?:auto|manual)label_([a-z]{2})_cf$")
+TITLES = {"LFBX cloze": "LFBX cloze"}           # default: "<category> benchmarks"
+YLABELS = {"LFBX cloze": "acc_norm"}
 LFBX_MODELS = {
     "openeurollm/prelude-checkpoints": "Prelude 9B + 2T anneal",
     "utter-project/EuroLLM1.5-9B-Base": "EuroLLM 1.5 9B",
@@ -684,7 +686,7 @@ def plot(name: str, df: pd.DataFrame, acc: pd.DataFrame,
                      "hspace": 0.9} if trans is not None else None)
     ax = axes[0, 0]
     bars(ax, acc, names)
-    ax.set_ylabel("score (accuracy / exact match)", color=MUTED, fontsize=9.5*FONT_SCALE)
+    ax.set_ylabel(YLABELS.get(name, "score (accuracy / exact match)"), color=MUTED, fontsize=9.5*FONT_SCALE)
     top = acc.max().max()
     ax.set_ylim(0, max(1.0, top + 0.03))
     if trans is not None:
@@ -697,7 +699,7 @@ def plot(name: str, df: pd.DataFrame, acc: pd.DataFrame,
         ax2.set_title("Translation", loc="left", fontsize=10.5*FONT_SCALE, color=INK, pad=6)
     fig.tight_layout(rect=(0, 0, 1, 1 - LEGEND_BAND_IN / height))
     legend_top, legend_left = legend_boxes(fig, ax, names)   # after layout: positions final
-    fig.text(min(ax.get_position().x0, legend_left), legend_top + 0.1 / height, f"{name} benchmarks",
+    fig.text(min(ax.get_position().x0, legend_left), legend_top + 0.1 / height, TITLES.get(name, f"{name} benchmarks"),
              ha="left", va="bottom", fontsize=14*FONT_SCALE, fontweight="semibold", color=INK)
     # Vector .svg for the README / model card, plus .png and .pdf copies.
     # Fixed hash salt and no dates so unchanged figures give identical files.
@@ -811,7 +813,7 @@ def main():
         "German": lambda: load_eng_deu("deu"),
         "Norwegian": load_norwegian,
         "Finnish": load_finnish,
-        "LFBX": load_lfbx,
+        "LFBX cloze": load_lfbx,
     }
     sections = []
     for name, load in groups.items():
@@ -820,7 +822,7 @@ def main():
         subsets = (SUBSETS if name in DECONTAMINATION_SPLITS
                    else {"all": SUBSETS["all"]})
         for suffix, (title, keep) in subsets.items():
-            figure = f"figures/plot_results_{name.lower()}_{suffix}.svg"
+            figure = f"figures/plot_results_{name.lower().replace(' ', '_')}_{suffix}.svg"
             md = report(name + title, df[df["task"].map(keep)], figure)
             if suffix == ("decontaminated_only" if len(subsets) > 1 else "all"):
                 sections.append((name + title, figure, md))
