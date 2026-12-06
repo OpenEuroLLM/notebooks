@@ -1,0 +1,11 @@
+phase,label,revision,iteration,commit,commit7,edition
+anneal2T,~8.0T,stage2-step_0955200,955200,c49bd4fa6876870b4b8b1c7099545faacf423a57,c49bd4f,prelude-base:hf-c49bd4f
+anneal2T,~8.25T,stage2-step_0984000,984000,438688a8209d8a622aff56ab396ad27e46470214,438688a,prelude-base:hf-438688a
+anneal2T,~8.5T,stage2-step_1015200,1015200,b9e68b202285af25e5c232ce45c648ae101584e7,b9e68b2,prelude-base:hf-b9e68b2
+anneal2T,~8.75T,stage2-step_1044000,1044000,8c74fccdceea3988aaa0ae8705c53eb16a6846bc,8c74fcc,prelude-base:hf-8c74fcc
+anneal2T,~9.0T,stage2-step_1075200,1075200,d150b84155c15cb58243b05f3763392c9cfb67e5,d150b84,prelude-base:hf-d150b84
+anneal2T,~9.25T,stage2-step_1104000,1104000,e2ab1c3cbf6a69cbce8b07efd14f97f561187956,e2ab1c3,prelude-base:hf-e2ab1c3
+anneal2T,~9.5T,stage2-step_1134771,1134771,ad35d0da05830069eb589042f698cca45d7febaf,ad35d0d,prelude-base:hf-ad35d0d
+anneal2T,~9.75T,stage2-step_1164000,1164000,9f761ddd4dd951bc2265b99231c7f4840ff5b13c,9f761dd,prelude-base:hf-9f761dd
+anneal2T,~10T (final),stage2-step_1192093,1192093,87fcd6ea1c131b38ae795661d49126f910ea5ff8,87fcd6e,prelude-base:hf-87fcd6e
+release,256K default (main),main,1192093,e0166e2f7bfdf83eec5c46f8004dd65c30003bb8,e0166e2,prelude-base:hf-e0166e2
