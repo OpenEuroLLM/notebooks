@@ -383,7 +383,7 @@ def _plot_curve(ax, g, *, color, label=None, marker="o", ms=3, lw=1.2, ls="-",
                     ms=max(4.0, ms + 1.5), mfc="white", mew=1.1, color=color, zorder=4)
 
 
-def load_published(cache: Path | None):
+def load_published(data_dir: Path | None = None):
     """Load the lm-evaluation-harness reference table (``scores.parquet``).
 
     Only ``scores.parquet`` is read: it carries the English/German task families
@@ -397,7 +397,7 @@ def load_published(cache: Path | None):
     """
     import pandas as pd
 
-    local_scores = DATA_DIR / "scores.parquet"
+    local_scores = (data_dir if data_dir is not None else DATA_DIR) / "scores.parquet"
     if local_scores.is_file():
         path = local_scores
     else:
@@ -671,6 +671,8 @@ def compare_rows(ef, pub):
                 "pub_score": float(prow["score"]),
             }
         )
+    if not rows:
+        return pd.DataFrame()
     return pd.DataFrame(rows).sort_values("family").reset_index(drop=True)
 
 
@@ -1094,6 +1096,15 @@ def fig_bpb_detrend_bars(ef) -> str | None:
     ]
     _legend_below(fig, handles, [h.get_label() for h in handles], color_text=False)
     return _savefig(fig, "bpb_detrend_bars.pdf")
+
+
+def _bpb_final_values(ef):
+    """Final-checkpoint BPB of every task that carries prior BPB, one column per variant."""
+    import pandas as pd
+
+    metrics = ["BitsPerByte", "Corpus BPB", "Prior BPB"]
+    values = pd.DataFrame({m: {t: _final_value(ef, t, m) for t in _bpb_prior_tasks(ef)} for m in metrics})
+    return values.dropna()
 
 
 def fig_bpb_rank_slope(ef) -> str | None:
@@ -1919,18 +1930,13 @@ def full_suite_section(fs) -> str:
     )
 
 
-def fig_hero(ef, cmp_path: Path) -> str | None:
-    """Page-1 hero: Prelude's training trajectory and its standing versus peers.
+def _hero_data(ef, cmp_path: Path) -> dict | None:
+    """Numbers behind the hero figure, shared by every rendering of it.
 
-    Panel (a) traces Prelude 9B's mean English and German rank-choice accuracy
-    (left axis) and mean prior BPB (right axis) across the full 0.5T-to-10T run.
-    Panel (b) places the final checkpoint beside six open 7--9B base models on
-    mean English and multilingual accuracy, with each model's mean prior BPB
-    printed alongside (lower is better, so it is not mixed onto the bar axis).
+    ``en``, ``de`` and ``prior_tok`` are the panel (a) series indexed by training
+    tokens (T); ``panel_b`` holds the cross-model means, or None when the
+    comparison data is absent. Returns None when there is no trajectory to plot.
     """
-    import matplotlib.pyplot as plt
-    import numpy as np
-
     # --- Panel (a) inputs: Prelude trajectory ------------------------------
     def _mean_by_tok(df):
         g = df.groupby("tok_T")["score"].mean()
@@ -1967,6 +1973,26 @@ def fig_hero(ef, cmp_path: Path) -> str | None:
                                colors=rcs.MODEL_COLORS)
     except Exception as e:  # keep the hero even if the comparison data is absent
         print(f"warn: hero panel (b) skipped ({e})", file=sys.stderr)
+
+    return dict(en=en, de=de, prior_tok=prior_tok, panel_b=panel_b)
+
+
+def fig_hero(ef, cmp_path: Path) -> str | None:
+    """Page-1 hero: Prelude's training trajectory and its standing versus peers.
+
+    Panel (a) traces Prelude 9B's mean English and German rank-choice accuracy
+    (left axis) and mean prior BPB (right axis) across the full 0.5T-to-10T run.
+    Panel (b) places the final checkpoint beside six open 7--9B base models on
+    mean English and multilingual accuracy, with each model's mean prior BPB
+    printed alongside (lower is better, so it is not mixed onto the bar axis).
+    """
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    data = _hero_data(ef, cmp_path)
+    if data is None:
+        return None
+    en, de, prior_tok, panel_b = (data[k] for k in ("en", "de", "prior_tok", "panel_b"))
 
     ncols = 2 if panel_b else 1
     fig, axes = plt.subplots(
@@ -2253,10 +2279,11 @@ def main() -> int:
 
     ef_raw = load_ef(args.parquet)
     ef = expand_mmlu_categories(ef_raw)
-    pub = None if args.no_published else load_published(None)
+    pub = None if args.no_published else load_published()
 
     # Dynamic summary stats for prose/captions (never hardcode task names/counts)
-    n_shared = len(compare_rows(ef, pub)) if pub is not None else 0
+    matched_rows = compare_rows(ef, pub)
+    n_shared = len(matched_rows)
     det_rows = []
     for t in _bpb_prior_tasks(ef):
         m = _paired_metric(ef, t, "BitsPerByte", "Prior BPB", main_only=True)
@@ -2342,6 +2369,25 @@ def main() -> int:
         ),
     }
 
+    # Restyled variants in the Deliverable 4.1 house style, written beside the
+    # originals as figures/*_d41.pdf. report.tex keeps including the originals.
+    try:
+        import d41_style
+
+        cmp_path = DATA_DIR / "comparison_full_suite_scores.parquet"
+        d41_style.fig_hero(_hero_data(ef, cmp_path), FIGDIR)
+        d41_style.fig_harness_agreement(matched_rows, FIGDIR)
+        d41_style.fig_bpb_variants(cmp_path, _keep_report_task, _fs_headline, FIGDIR)
+        d41_style.fig_multilingual_prior_bpb(cmp_path, _keep_report_task, _fs_headline, FIGDIR)
+        for draw in (d41_style.fig_dcs_models, d41_style.fig_capabilities, d41_style.fig_multilingual_accuracy,
+                     d41_style.fig_french_profile, d41_style.fig_code_execution, d41_style.fig_code_bpb_exec):
+            draw(cmp_path, _keep_report_task, _fs_headline, FIGDIR)
+        d41_style.fig_bpb_ranks(_bpb_final_values(ef), FIGDIR)
+        d41_style.fig_dcs_training(ef_raw, FIGDIR)
+        d41_style.fig_abstention_pairs(ef_raw, FIGDIR)
+    except Exception as e:
+        print(f"warn: restyled figures skipped ({e})", file=sys.stderr)
+
     # Optional: per-sample logprob & harness discrepancy sections + appendices
     audit_path = DATA_DIR / "sample_audit_summary.json"
     if audit_path.exists():
@@ -2353,6 +2399,10 @@ def main() -> int:
             all_cols = _all_task_colors(ef)
             f_h = ras.fig_ef_vs_lm_audit(audit, cmp_df, all_cols, FIG_WIN, FONT_FLOOR_PT, _savefig)
             f_b = ras.fig_bayesian_flip_mechanics(audit, all_cols, FIG_WIN, FONT_FLOOR_PT, _savefig)
+            import d41_style   # the same two figures in the Deliverable 4.1 house style
+
+            d41_style.fig_harness_audit(audit, cmp_df, FIGDIR)
+            d41_style.fig_bayesian_flips(audit, FIGDIR)
             figs["harness_audit_sec"] = ras.harness_audit_main_tex(audit, cmp_df, f_h)
             figs["bayesian_audit_sec"] = ras.bayesian_audit_main_tex(audit, cmp_df, f_b)
             figs["harness_audit_app"] = ras.harness_audit_appendix_tex(audit, cmp_df)
