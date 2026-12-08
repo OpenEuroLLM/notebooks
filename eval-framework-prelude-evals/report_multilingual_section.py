@@ -70,6 +70,12 @@ def _load_non_ende(cmp_path: Path, keep_task: Callable[[str], bool], fs_headline
     return sub, hl, models
 
 
+def _common_prior_bpb(sub: pd.DataFrame, models: list[str]) -> pd.DataFrame:
+    pb = sub[sub["metric"] == "Prior BPB"]
+    counts = pb.groupby("task")["model_label"].nunique()
+    return pb[pb["task"].isin(counts[counts == len(models)].index)]
+
+
 def _fig_benchmarks(hl: pd.DataFrame, models: list[str],
                     fig_win: float, font_floor: float,
                     legend_below: Callable, savefig: Callable) -> str | None:
@@ -154,10 +160,7 @@ def _fig_bpb_and_french(sub: pd.DataFrame, hl: pd.DataFrame, models: list[str],
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
 
-    pb = sub[sub["metric"] == "Prior BPB"]
-    t_cnt = pb.groupby("task")["model_label"].nunique()
-    common_pb = set(t_cnt[t_cnt == len(models)].index)
-    pb_c = pb[pb["task"].isin(common_pb)]
+    pb_c = _common_prior_bpb(sub, models)
     if pb_c.empty:
         return None
 
@@ -218,7 +221,7 @@ def _fig_bpb_and_french(sub: pd.DataFrame, hl: pd.DataFrame, models: list[str],
     )
     axa.invert_yaxis()
     axa.set_xlabel("mean prior BPB (lower is better)")
-    axa.set_title(f"(a) Prior BPB across 15 languages ({len(common_pb)} tasks)",
+    axa.set_title(f"(a) Prior BPB across 15 languages ({pb_c['task'].nunique()} tasks)",
                   fontsize=font_floor + 0.1)
     axa.grid(alpha=0.25, axis="x")
 
