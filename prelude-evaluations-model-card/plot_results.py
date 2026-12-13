@@ -183,7 +183,8 @@ ENG_DEU_MODELS = {
     "prelude_anneal2t": "Prelude 9B + 2T anneal",
     #"eurollm_9B_2512": "EuroLLM 9B 2512",   # superseded by EuroLLM 1.5
     "eurollm_1.5_9B": "EuroLLM 1.5 9B",
-    "apertus_8b": "Apertus 8B",
+    #"apertus_8b": "Apertus 8B",   # superseded by Apertus 1.5
+    "apertus_1.5_8b": "Apertus 1.5 8B",
     "olmo_3_1025_7b": "Olmo 3 7B",
     "marin_8b": "Marin 8B",
     #"qwen3_8b": "Qwen3 8B",    # only including one Qwen (3.5 9B)
@@ -192,8 +193,10 @@ ENG_DEU_MODELS = {
 }
 MULTILINGUAL_MODELS = {
     "openeurollm/prelude-checkpoints": "Prelude 9B",
-    "utter-project/EuroLLM-9B": "EuroLLM 9B",
-    "swiss-ai/Apertus-8B-2509": "Apertus 8B",
+    #"utter-project/EuroLLM-9B": "EuroLLM 9B",   # superseded by EuroLLM 1.5
+    "utter-project/EuroLLM1.5-9B-Base": "EuroLLM 1.5 9B",
+    #"swiss-ai/Apertus-8B-2509": "Apertus 8B",   # superseded by Apertus 1.5
+    "swiss-ai/Apertus-v1.5-8B": "Apertus 1.5 8B",
     "allenai/Olmo-3-1025-7B": "Olmo 3 7B",
     "marin-community/marin-8b-base": "Marin 8B",
     #"Qwen/Qwen3-8B-Base": "Qwen3 8B",    # only including one Qwen (3.5 9B)
@@ -205,9 +208,14 @@ MULTILINGUAL_MODELS = {
 NOREVAL_PRELUDE = {"openeurollm/prelude-base": "Prelude 9B + 2T anneal"}
 NOREVAL_SHOTS = 0
 # Shown names where they differ from the internal one (both Prelude rows are
-# "Prelude-base 9B", told apart by the tokens in the label).
+# "Prelude-base 9B", told apart by the tokens in the label). EuroLLM and
+# Apertus always carry their version.
 DISPLAY = {"Prelude 9B": "Prelude-base 9B",
-           "Prelude 9B + 2T anneal": "Prelude-base 9B"}
+           "Prelude 9B + 2T anneal": "Prelude-base 9B",
+           "EuroLLM 9B": "EuroLLM-1.0 9B",
+           "EuroLLM 1.5 9B": "EuroLLM-1.5 9B",
+           "Apertus 8B": "Apertus-1.0 8B",
+           "Apertus 1.5 8B": "Apertus-1.5 8B"}
 # NorEval main metrics on a 0-1 scale; BLEU only for the translation tasks.
 # Summarisation / rewriting / truthfulqa-gen (ROUGE-L, BLEU) are dropped.
 NOREVAL_METRICS = ["acc", "f1", "em_first", "errant_f05"]
@@ -353,6 +361,7 @@ KNOWN_TOKENS = {
     "Llama 3.1 8B": 15e12,      # as in the ellamind scores
     "Olmo 3 7B": 6e12,          # 6.1T in the ellamind scores
     "Apertus 8B": 15e12,        # as in the ellamind scores
+    "Apertus 1.5 8B": 19e12,    # as in the ellamind scores (19.2T)
     "EuroLLM 1.5 9B": 7e12,
     "Marin 8B": 13e12,          # marin-8b-base model card: 12.7T (deeper-starling)
 }
@@ -433,8 +442,8 @@ def norm_name(name: str) -> str:
 
 def norwegian_models(df: pd.DataFrame) -> dict[str, str]:
     """NorEval model id -> our model name, for Prelude and every English /
-    German baseline that NorEval has (the multilingual list is not used: its
-    "EuroLLM 9B" would match EuroLLM-9B-2512, superseded by EuroLLM 1.5)."""
+    German baseline that NorEval has (matched by name, e.g. "Apertus 1.5 8B"
+    -> swiss-ai/Apertus-v1.5-8B-base)."""
     ours = [n for n in ENG_DEU_MODELS.values() if not n.startswith("Prelude")]
     by_norm = {norm_name(n): n for n in ours}
     models = dict(NOREVAL_PRELUDE)
